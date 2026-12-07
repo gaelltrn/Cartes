@@ -7,35 +7,88 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  html, body, #map { height: 100%; margin: 0; font: 13px/1.35 system-ui, sans-serif; }
-  #panel { position: absolute; z-index: 1000; top: 10px; right: 10px; width: 290px; max-height: calc(100% - 50px);
-    overflow-y: auto; background: #fffe; padding: 8px 10px; border-radius: 6px; box-shadow: 0 1px 6px #0004; }
-  #panel h1 { font-size: 14px; margin: 0 0 4px; }
-  #panel summary { font-weight: 600; cursor: pointer; margin: 6px 0 2px; }
-  #panel label { display: block; }
-  #panel small { display: block; color: #666; margin: 0 0 3px 20px; }
-  #panel input[type=range] { width: 100%; height: 12px; margin: 0 0 2px; }
+  :root { --bg: #fffffff2; --ink: #212529; --mute: #6c757d; --line: #dee2e6; --acc: #1864ab; --sh: 0 2px 10px #0003; --r: 8px; }
+  html, body, #map { height: 100%; margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  .box { position: absolute; z-index: 1000; background: var(--bg); border-radius: var(--r); box-shadow: var(--sh); backdrop-filter: blur(4px); }
+
+  /* --- Panneau des couches --- */
+  #panel { top: 10px; right: 10px; width: 330px; max-height: calc(100% - 20px); display: flex; flex-direction: column; }
+  #panel header { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; border-bottom: 1px solid var(--line); }
+  #panel header h1 { font-size: 14px; margin: 0; flex: 1; }
+  #panel .scroll { overflow-y: auto; padding: 4px 10px 8px; }
+  #panel.closed .scroll, #panel.closed #lfilter { display: none; }
+  #panel.closed { width: auto; }
+  #panel.closed header { border: 0; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 5px; padding: 2px 7px; cursor: pointer; font: inherit; color: var(--ink); }
+  .btn:hover { background: #f1f3f5; }
+  #lfilter { margin: 6px 10px 2px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+  #panel details { border-bottom: 1px solid #f1f3f5; padding-bottom: 3px; }
+  #panel summary { font-weight: 600; cursor: pointer; margin: 7px 0 3px; user-select: none; }
+  #panel summary .cnt { font-weight: 400; color: #fff; background: var(--acc); border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+  #panel summary .cnt:empty { display: none; }
+  .item { margin: 1px 0 3px; }
+  .item > label, #panel details > label { display: block; cursor: pointer; }
+  .item small, #panel .note { display: block; color: var(--mute); margin: 0 0 2px 21px; font-size: 11.5px; }
+  .opts { margin: 2px 0 4px 21px; }
+  .item:not(.on) .opts { display: none; }
+  .opts input[type=range] { width: 100%; height: 12px; margin: 0; }
+  .zh { color: #e67700 !important; }
   .w { color: #c92a2a; cursor: help; font-style: normal; }
-  #coords { position: absolute; z-index: 1000; bottom: 4px; left: 90px; background: #fffc; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
-  .drop { outline: 3px dashed #d9480f; outline-offset: -6px; }
-  .leaflet-popup-content table { border-collapse: collapse; }
-  .leaflet-popup-content th { text-align: left; padding-right: 8px; }
-  #legend { position: absolute; z-index: 1000; bottom: 34px; left: 10px; width: 230px; max-height: 45%;
-    overflow-y: auto; background: #fffe; padding: 6px 10px; border-radius: 6px; box-shadow: 0 1px 6px #0004; }
+
+  /* --- Filtres BD RTM --- */
+  .flt { background: #f8f9fa; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; margin-top: 4px; }
+  .flt .phs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+  .flt .phs label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flt .phs .n { color: var(--mute); }
+  .flt .row { display: flex; align-items: center; gap: 5px; margin-top: 4px; flex-wrap: wrap; }
+  .flt input[type=number] { width: 58px; font: inherit; padding: 1px 3px; }
+  .flt select { font: inherit; }
+  .flt .links { font-size: 11px; margin-top: 3px; }
+  .flt a, .pp a { color: var(--acc); cursor: pointer; text-decoration: none; }
+  .flt a:hover, .pp a:hover { text-decoration: underline; }
+  .tag { display: inline-block; background: #e7f5ff; color: var(--acc); border-radius: 4px; padding: 1px 6px; margin-top: 4px; }
+  .evc { margin-top: 4px; font-weight: 600; }
+
+  /* --- Recherche --- */
+  #search { top: 10px; left: 54px; width: 280px; }
+  #search input { width: 100%; box-sizing: border-box; border: 0; background: transparent; padding: 8px 10px; font: inherit; outline: none; }
+  #search ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); max-height: 260px; overflow-y: auto; }
+  #search ul:empty { display: none; }
+  #search li { padding: 5px 10px; cursor: pointer; }
+  #search li small { color: var(--mute); display: block; }
+  #search li:hover, #search li.sel { background: #e7f5ff; }
+
+  /* --- Légende, coordonnées, popups --- */
+  #legend { bottom: 34px; left: 10px; width: 240px; max-height: 45%; overflow-y: auto; padding: 6px 10px; }
   #legend summary { font-weight: 600; cursor: pointer; }
   .le { margin: 6px 0 0; }
   .le img { max-width: 100%; display: block; margin-top: 2px; }
-  .sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+  .sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
+  .sw.c { border-radius: 50%; }
   .grad { height: 10px; margin-top: 3px; border: 1px solid #999; background: linear-gradient(90deg, #000, #fff); }
   .gl { display: flex; justify-content: space-between; font-size: 11px; color: #555; }
-  @media (max-width: 560px) { #legend { width: 150px; } }
+  #coords { bottom: 4px; left: 110px; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .drop { outline: 3px dashed #d9480f; outline-offset: -6px; }
+  .leaflet-popup-content { margin: 10px 12px; max-height: 340px; overflow-y: auto; }
+  .leaflet-popup-content table { border-collapse: collapse; }
+  .leaflet-popup-content th { text-align: left; padding: 1px 8px 1px 0; vertical-align: top; color: #495057; font-weight: 600; white-space: nowrap; }
+  .pp-h { font-weight: 700; font-size: 14px; border-left: 5px solid; padding-left: 7px; margin-bottom: 5px; }
+  .pp .sub { color: var(--mute); font-size: 11.5px; margin: -3px 0 5px 12px; }
+  .pp .txt { margin-top: 6px; white-space: pre-line; }
+  .pp .txt b { display: block; margin-top: 4px; }
+  .pp .act { margin-top: 7px; padding-top: 5px; border-top: 1px solid var(--line); }
+  @media (max-width: 560px) {
+    #legend { width: 170px; } #search { width: calc(100% - 210px); } #panel { width: calc(100% - 20px); max-height: 60%; }
+    #panel.closed { width: auto; }
+  }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="panel"></div>
-<div id="legend"><details><summary>Légende</summary><div id="lgbody"></div></details></div>
-<div id="coords"></div>
+<div id="search" class="box"><input id="q" type="search" placeholder="Rechercher un lieu, une adresse ou « lat, lon »" autocomplete="off"><ul id="res"></ul></div>
+<div id="panel" class="box"></div>
+<div id="legend" class="box"><details open><summary>Légende</summary><div id="lgbody"></div></details></div>
+<div id="coords" class="box"></div>
 <script>
 /* ============ CONFIGURATION ============ */
 const GPF = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM' +
@@ -60,6 +113,11 @@ const ignCustom = (layer, style, tms, fmt, opt = {}) => {
   return d;
 };
 
+// Couche WMS de Géorisques (BRGM / ministère)
+const GR = 'https://www.georisques.gouv.fr/services';
+const georisques = layer => ({ wms: GR, layers: layer, opt: { attribution: '© Géorisques' },
+  leg: GR + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=' + layer });
+
 const BASES = [
   { id: 'plan',  n: 'Plan IGN',                  ...ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2') },
   { id: 'ortho', n: 'Orthophoto IGN',            ...ign('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg', { maxNativeZoom: 19 }) },
@@ -71,6 +129,8 @@ const BASES = [
 ];
 
 // on:1 = active au chargement ; op = opacité initiale ; d = description
+// rtm: 'ev' | 'sites' | 'ouvrages' | 'dispositifs' = couche BD RTM (fichiers de data/rtm/) ; minZ = zoom minimal d'affichage
+const RTM_ATTR = '© ONF-RTM (BD RTM, Licence Ouverte 2.0)';
 const GROUPS = [
   { t: 'LiDAR HD IGN (France)', l: [
     { id: 'mnt', n: 'MNT LiDAR HD – ombrage', on: 1, op: 0.8, leg: 'gradient', d: 'Terrain nu (sol) : microreliefs, lobes, niches, ravines',
@@ -89,12 +149,21 @@ const GROUPS = [
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
       opt: { maxNativeZoom: 16, maxZoom: 20, attribution: 'Esri' } }
   ]},
+  { t: 'Risques naturels', l: [
+    { id: 'rtm_ev', n: 'BD RTM – événements', rtm: 'ev', op: 0.85,
+      d: 'Crues torrentielles, avalanches, glissements, chutes de blocs… (Alpes et Pyrénées, données arrêtées en 2023)' },
+    { id: 'rtm_si', n: 'BD RTM – sites', rtm: 'sites', minZ: 11, op: 0.8, d: 'Emprise des sites suivis (couleur = phénomène principal)' },
+    { id: 'rtm_di', n: 'BD RTM – dispositifs de protection', rtm: 'dispositifs', minZ: 12, op: 0.9, d: 'Ensembles d\'ouvrages (tracés en tirets)' },
+    { id: 'rtm_ou', n: 'BD RTM – ouvrages', rtm: 'ouvrages', minZ: 13, op: 0.9, d: 'Barrages, seuils, digues, râteliers, filets…' },
+    { id: 'gr_mvt', n: 'Mouvements de terrain (BDMvt)', d: 'Géorisques / BRGM, en flux WMS', ...georisques('MVT_LOCALISE') },
+    { id: 'gr_cav', n: 'Cavités souterraines', d: 'Géorisques / BRGM, en flux WMS', ...georisques('CAVITE_LOCALISEE') }
+  ]},
   { t: 'Hydrographie & géologie', l: [
     { id: 'hydro', n: 'Hydrographie (BD TOPO)', d: 'Réseau hydrographique', ...ign('HYDROGRAPHY.HYDROGRAPHY', 'image/png', { minZoom: 6 }) },
     { id: 'bv', n: 'Bassins versants (BD TOPAGE)', d: 'Bassins versants topographiques',
-  wms: 'https://services.sandre.eaufrance.fr/geo/topage2024?',
-  layers: 'BassinVersantTopographique_FXX_Topage2024',
-  opt: { attribution: '© Sandre / OFB / IGN' } },
+      wms: 'https://services.sandre.eaufrance.fr/geo/topage2024?',
+      layers: 'BassinVersantTopographique_FXX_Topage2024',
+      opt: { attribution: '© Sandre / OFB / IGN' } },
     { id: 'geol', n: 'Géologie BRGM (WMS)', op: 0.6, leg: 'https://geoservices.brgm.fr/geologie?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=GEOLOGIE', d: 'Carte géologique harmonisée',
       wms: 'https://geoservices.brgm.fr/geologie', layers: 'GEOLOGIE', opt: { attribution: '© BRGM' } },
     { id: 'inpg', n: 'Patrimoine géologique (INPG)', op: 0.6, d: 'Sites géologiques inventoriés (dont géomorphologiques)', ...patrinat('Patrinat_INPG') },
@@ -126,18 +195,176 @@ const GROUPS = [
   ]}
 ];
 
-/* ============ CARTE ============ */
-const map = L.map('map', { maxZoom: 20 }).setView([45.0, 6.4], 11);
-L.control.scale({ metric: true, imperial: false }).addTo(map);
+/* ============ BD RTM : nomenclature ============ */
+// Codes « phénomène » de la BD RTM (déduits des descriptions des événements)
+// [libellé, couleur, libellé court pour les filtres]
+const PHENO = {
+  T: ['Crue torrentielle', '#1971c2', 'Torrentiel'], A: ['Avalanche', '#7048e8', 'Avalanche'],
+  G: ['Glissement de terrain', '#e8590c', 'Glissement'], P: ['Chute de pierres / blocs', '#c92a2a', 'Chute de blocs'],
+  I: ['Inondation', '#0c8599', 'Inondation'], E: ['Érosion, ravinement', '#b08900', 'Érosion'],
+  F: ['Effondrement', '#6f4e37', 'Effondrement'], S: ['Séisme', '#d6336c', 'Séisme'],
+  D: ['Retrait-gonflement des argiles', '#868e96', 'Argiles'], X: ['Autre / multiple', '#343a40', 'Autre'],
+  '?': ['Indéterminé', '#adb5bd', 'Indéterminé']
+};
+const ph = c => PHENO[c] || PHENO['?'];
+const INTENS = ['non évaluée', '1 – très faible', '2 – faible', '3 – moyenne', '4 – forte', '5 – très forte', '6 – exceptionnelle'];
+const MOIS = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* ============ CARTE ============ */
+const map = L.map('map', { maxZoom: 20, zoomControl: true }).setView([45.0, 6.4], 11);
+L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+// Panneaux et moteurs de rendu Canvas pour les données vectorielles (rapide avec des dizaines de milliers d'objets)
+const panes = {};
+[['rtmSites', 410], ['rtmOuv', 420], ['rtmEv', 430], ['user', 440]].forEach(([n, z]) => {
+  map.createPane(n).style.zIndex = z;
+  panes[n] = L.canvas({ pane: n, padding: 0.3, tolerance: 4 });
+});
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtN = n => n.toLocaleString('fr-FR');
 const gjStyle = { color: '#d9480f', weight: 2, fillOpacity: 0.2 };
 const popup = (f, l) => {
   const p = f.properties || {};
   l.bindPopup('<table>' + Object.entries(p).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('') + '</table>');
 };
-const gjOpts = { style: gjStyle, onEachFeature: popup, bubblingMouseEvents: false };
+const gjOpts = { style: gjStyle, onEachFeature: popup, bubblingMouseEvents: false, renderer: panes.user,
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, renderer: panes.user }) };
 
+/* ---------- BD RTM : chargement des fichiers ---------- */
+const RTM = {
+  dir: 'data/rtm/', index: null, rows: null, details: {},
+  f: { ph: new Set(Object.keys(PHENO)), imin: 0, y0: null, y1: null, vict: false, loc: false, site: null, siteName: '' }
+};
+// Les popups évitent de passer sous le panneau des couches
+const POP = { maxWidth: 340, autoPanPaddingTopLeft: [60, 60], autoPanPaddingBottomRight: [360, 30] };
+const getJSON = url => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.json(); });
+let idxP;
+const rtmIndex = () => idxP || (idxP = getJSON(RTM.dir + 'index.json').then(j => RTM.index = j));
+const rtmDetail = dep => RTM.details[dep] || (RTM.details[dep] = getJSON(RTM.dir + 'ev_' + dep + '.json').catch(() => ({})));
+
+// Rangée d'un événement : [lon, lat, code, phénomène, intensité, année, mois, jour, victimes, localisé, nom du site, dépt, code du site]
+const evDate = r => r[5] ? [r[7], MOIS[r[6]] || '', r[5]].filter(Boolean).join(' ') : 'date inconnue';
+function evPass(r) {
+  const f = RTM.f;
+  if (f.site) return r[12] === f.site;
+  return f.ph.has(PHENO[r[3]] ? r[3] : '?') && r[4] >= f.imin &&
+    (f.y0 == null || (r[5] && r[5] >= f.y0)) && (f.y1 == null || (r[5] && r[5] <= f.y1)) &&
+    (!f.vict || r[8]) && (!f.loc || r[9]);
+}
+
+function evPopup(r, pop) {
+  const [c, col] = ph(r[3]);
+  const div = document.createElement('div');
+  div.className = 'pp';
+  div.innerHTML = `<div class="pp-h" style="border-color:${col}">${c}</div><div class="sub">${esc(evDate(r))}</div><table>` +
+    `<tr><th>Intensité</th><td>${INTENS[r[4]] || r[4]}</td></tr>` +
+    `<tr><th>Site</th><td>${esc(r[10] || '—')} <small>(${esc(r[12])})</small></td></tr>` +
+    `<tr><th>Victimes</th><td>${r[8] ? '<b>oui</b>' : 'non'}</td></tr>` +
+    `<tr><th>Position</th><td>${r[9] ? 'cartographiée (centroïde de l\'emprise)' : '<span class="zh">approximative (centroïde du site)</span>'}</td></tr>` +
+    `<tr><th>Code</th><td>${esc(r[2])} · dépt ${esc(r[11])}</td></tr></table>` +
+    `<div class="txt"><i>Chargement de la description…</i></div>` +
+    `<div class="act"><a data-site="${esc(r[12])}" data-sname="${esc(r[10] || r[12])}">Afficher tous les événements de ce site</a></div>`;
+  rtmDetail(r[11]).then(d => {
+    const x = d[r[2]] || {}, t = div.querySelector('.txt');
+    const parts = [['Description', x.nature], ['Causes', x.causes], ['Durée', x.duree], ['Zone de départ', x.depart],
+                   ['Zone d\'arrivée', x.arrivee], ['Communes, dégâts', x.communes]].filter(p => p[1]);
+    t.innerHTML = parts.length ? parts.map(([k, v]) => `<b>${k}</b>${esc(v)}`).join('') : '<i>Pas de description.</i>';
+    if (pop && pop.isOpen()) pop.update();   // recadre la carte sur le popup agrandi
+  });
+  return div;
+}
+
+function buildEvents(d) {
+  const g = L.featureGroup([], { attribution: RTM_ATTR });
+  d.op = d.op ?? 0.85;
+  d.draw = () => {
+    if (!RTM.rows) return;
+    g.clearLayers();
+    let n = 0;
+    const counts = {}, z = map.getZoom(), k = z <= 8 ? 0.55 : z <= 10 ? 0.8 : 1;
+    d.k = k;
+    for (const r of RTM.rows) {
+      if (!evPass(r)) continue;
+      n++;
+      const col = ph(r[3])[1];
+      const m = L.circleMarker([r[1], r[0]], { renderer: panes.rtmEv, radius: (2.5 + r[4] * 1.1) * k, bubblingMouseEvents: false, weight: r[9] ? 0.8 : 1.4,
+        color: r[9] ? '#fff' : col, fillColor: col, fillOpacity: (r[4] ? 1 : 0.55) * d.op, opacity: d.op,
+        dashArray: r[9] ? null : '2 2' });
+      m.r = r;
+      g.addLayer(m);
+    }
+    RTM.rows.forEach(r => { const k = PHENO[r[3]] ? r[3] : '?'; counts[k] = (counts[k] || 0) + 1; });
+    document.querySelectorAll('[data-phn]').forEach(el => {
+      el.textContent = fmtN(counts[el.dataset.phn] || 0);
+      el.parentNode.hidden = !counts[el.dataset.phn];   // phénomène absent des événements
+    });
+    const c = document.getElementById('evc');
+    if (c) c.textContent = `${fmtN(n)} / ${fmtN(RTM.rows.length)} événements affichés`;
+    const s = document.getElementById('sitef');
+    if (s) s.innerHTML = RTM.f.site ? `<span class="tag">Site : ${esc(RTM.f.siteName)} <a data-clearsite title="Retirer ce filtre">✕</a></span>` : '';
+    document.querySelectorAll('.flt .nosite').forEach(el => el.style.opacity = RTM.f.site ? 0.4 : 1);
+  };
+  map.on('zoomend', () => { const z = map.getZoom(), k = z <= 8 ? 0.55 : z <= 10 ? 0.8 : 1; if (map.hasLayer(g) && k !== d.k) d.draw(); });
+  g.on('click', e => { const p = L.popup(POP).setLatLng(e.layer.getLatLng()); p.setContent(evPopup(e.layer.r, p)).openOn(map); });
+  g.on('add', () => {
+    if (RTM.rows) return d.draw();
+    getJSON(RTM.dir + 'evenements.json').then(rows => { RTM.rows = rows; d.draw(); }).catch(() => { d.ko = 3; flag(d); });
+  });
+  g.setOpacity = v => { d.op = v; d.draw(); };
+  return g;
+}
+
+// Couches surfaciques BD RTM : un fichier par département, chargé quand la vue l'atteint
+const RTM_FIELDS = {
+  sites: [['communes', 'Communes'], ['nb_evts', 'Nb d\'événements'], ['caracteristiques', 'Caractéristiques'], ['code', 'Code']],
+  ouvrages: [['classe', 'Classe'], ['type', 'Type'], ['annee', 'Année de réalisation'], ['materiaux', 'Matériaux'],
+             ['importance', 'Importance'], ['foncier', 'Foncier'], ['emplacement', 'Emplacement'], ['dispositif', 'Dispositif'], ['code', 'Code']],
+  dispositifs: [['classe', 'Classe'], ['vocation', 'Vocation'], ['site', 'Site'], ['code', 'Code']]
+};
+function rtmPolyPopup(kind, p) {
+  const [c, col] = ph(p.pheno);
+  const rows = RTM_FIELDS[kind].filter(([k]) => p[k] != null && p[k] !== '')
+    .map(([k, t]) => `<tr><th>${t}</th><td style="white-space:pre-line">${esc(p[k])}</td></tr>`).join('');
+  const site = kind === 'sites' ? p.code : p.site;
+  return `<div class="pp"><div class="pp-h" style="border-color:${col}">${esc(p.nom || '(sans nom)')}</div>` +
+    `<div class="sub">${kind === 'sites' ? 'Site' : kind === 'ouvrages' ? 'Ouvrage' : 'Dispositif'} RTM · ${c}</div><table>${rows}</table>` +
+    (site ? `<div class="act"><a data-site="${esc(site)}" data-sname="${esc(kind === 'sites' ? p.nom : site)}">Afficher les événements de ce site</a></div>` : '') + '</div>';
+}
+function buildRtmPoly(d) {
+  const pane = d.rtm === 'sites' ? 'rtmSites' : 'rtmOuv';
+  d.op = d.op ?? 0.8;
+  const style = f => {
+    const col = ph(f.properties.pheno)[1];
+    return d.rtm === 'sites' ? { color: col, weight: 1.5, opacity: d.op, fillOpacity: 0.12 * d.op }
+         : d.rtm === 'dispositifs' ? { color: col, weight: 2, dashArray: '6 4', opacity: d.op, fillOpacity: 0.08 * d.op }
+         : { color: '#212529', fillColor: col, weight: 1, opacity: d.op, fillOpacity: 0.7 * d.op };
+  };
+  const g = L.featureGroup([], { attribution: RTM_ATTR });   // couche activée par la case à cocher
+  const data = L.geoJSON(null, { renderer: panes[pane], style, bubblingMouseEvents: false,
+    pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 4, renderer: panes[pane], bubblingMouseEvents: false }),
+    onEachFeature: (f, l) => l.bindPopup(() => rtmPolyPopup(d.rtm, f.properties), POP) });
+  d.loaded = new Set();
+  d.refresh = () => {
+    const hint = document.getElementById('z-' + d.id), low = map.getZoom() < d.minZ;
+    if (hint) { hint.textContent = low ? `Zoomez (niveau ≥ ${d.minZ}) pour afficher` : ''; hint.className = low ? 'note zh' : 'note'; }
+    if (!map.hasLayer(g) || !RTM.index) return;
+    if (low) return g.removeLayer(data);
+    g.addLayer(data);
+    const b = map.getBounds();
+    for (const [dep, info] of Object.entries(RTM.index)) {
+      const [x0, y0, x1, y1] = info.bbox;
+      if (d.loaded.has(dep) || !info.n[d.rtm] || !b.intersects([[y0, x0], [y1, x1]])) continue;
+      d.loaded.add(dep);
+      getJSON(`${RTM.dir}${d.rtm}_${dep}.geojson`).then(j => data.addData(j)).catch(() => d.loaded.delete(dep));
+    }
+  };
+  g.on('add', () => rtmIndex().then(d.refresh));
+  map.on('zoomend moveend', d.refresh);
+  g.setOpacity = v => { d.op = v; data.setStyle(style); };
+  return g;
+}
+
+/* ---------- Construction des couches ---------- */
 // Signale une couche dont aucune tuile ne se charge (identifiant à vérifier ou zone non couverte)
 function flag(d) {
   const el = document.getElementById('w-' + d.id);
@@ -145,9 +372,10 @@ function flag(d) {
 }
 function build(d) {
   d.ok = 0; d.ko = 0;
+  if (d.rtm) return d.layer = d.rtm === 'ev' ? buildEvents(d) : buildRtmPoly(d);
   if (d.gj) {
     d.layer = L.geoJSON(null, gjOpts);
-    d.layer.once('add', () => fetch(d.gj).then(r => r.json()).then(j => d.layer.addData(j)).catch(() => { d.ko = 3; flag(d); }));
+    d.layer.once('add', () => getJSON(d.gj).then(j => d.layer.addData(j)).catch(() => { d.ko = 3; flag(d); }));
     return d.layer;
   }
   d.layer = d.wms
@@ -160,12 +388,19 @@ function build(d) {
 BASES.forEach(build);
 const OVERLAYS = GROUPS.flatMap(g => g.l);
 OVERLAYS.forEach(build);
+const evLayer = OVERLAYS.find(o => o.rtm === 'ev');
 
 /* ============ ÉTAT (hash d'URL partageable) ============ */
 const H = new URLSearchParams(location.hash.slice(1));
-if (H.get('v')) { const [z, a, b] = H.get('v').split('/').map(Number); map.setView([a, b], z); }
+if (H.get('v')) { const [z, a, b] = H.get('v').split('/').map(Number); if (!isNaN(a)) map.setView([a, b], z); }
 const activeOv = H.has('l') ? H.get('l').split(',') : OVERLAYS.filter(o => o.on).map(o => o.id);
 let baseId = H.get('b') || 'ortho', base = null;
+// Filtres BD RTM : rf = phénomènes|intensité min|année min|année max|victimes|localisés
+if (H.get('rf')) {
+  const [p, i, y0, y1, v, lo] = H.get('rf').split('|');
+  RTM.f.ph = new Set([...p].filter(c => PHENO[c]));
+  RTM.f.imin = +i || 0; RTM.f.y0 = y0 ? +y0 : null; RTM.f.y1 = y1 ? +y1 : null; RTM.f.vict = v === '1'; RTM.f.loc = lo === '1';
+}
 
 function setBase(id) {
   if (base) map.removeLayer(base.layer);
@@ -174,18 +409,30 @@ function setBase(id) {
   baseId = base.id; saveHash();
 }
 function saveHash() {
-  const c = map.getCenter();
+  const c = map.getCenter(), f = RTM.f;
   const on = OVERLAYS.filter(o => map.hasLayer(o.layer)).map(o => o.id).join(',');
-  history.replaceState(null, '', '#' + new URLSearchParams({ v: [map.getZoom(), c.lat.toFixed(5), c.lng.toFixed(5)].join('/'), b: baseId, l: on }));
+  const s = { v: [map.getZoom(), c.lat.toFixed(5), c.lng.toFixed(5)].join('/'), b: baseId, l: on };
+  const rf = [[...f.ph].join(''), f.imin || '', f.y0 ?? '', f.y1 ?? '', f.vict ? 1 : '', f.loc ? 1 : ''].join('|');
+  if (rf !== Object.keys(PHENO).join('') + '|||||') s.rf = rf;
+  history.replaceState(null, '', '#' + new URLSearchParams(s));
 }
 map.on('moveend', saveHash);
 
 /* ============ LÉGENDE ============ */
 // Dans la configuration, une couche peut avoir leg: 'gradient' | 'URL d\'image' | [['#couleur', 'libellé'], ...]
 let userLayers = 0;
+const phLegend = (codes, circle) => codes.filter(c => PHENO[c]).map(c => `<div><i class="sw${circle ? ' c' : ''}" style="background:${PHENO[c][1]}"></i>${PHENO[c][0]}</div>`).join('');
 function legendBody(o) {
+  if (o.rtm === 'ev') return phLegend([...RTM.f.ph], true) +
+    '<div class="gl" style="margin-top:3px"><span>Taille = intensité (1 → 6)</span></div>' +
+    '<div class="gl"><span>Contour pointillé = position approximative</span></div>';
+  if (o.rtm) return {
+    sites: '<div><i class="sw" style="background:#7048e81f;border:1.5px solid #7048e8;box-sizing:border-box"></i>emprise du site</div>',
+    dispositifs: '<div><i class="sw" style="border:2px dashed #1971c2;box-sizing:border-box"></i>emprise du dispositif</div>',
+    ouvrages: '<div><i class="sw" style="background:#1971c2b3;border:1px solid #212529;box-sizing:border-box"></i>ouvrage</div>'
+  }[o.rtm] + (map.hasLayer(evLayer.layer) ? '' : phLegend(Object.keys(PHENO).filter(c => c !== 'S' && c !== '?'), false));
   if (o.leg === 'gradient') return '<div class="grad"></div><div class="gl"><span>ombre</span><span>lumière</span></div>';
-  if (typeof o.leg === 'string') return `<img src="${o.leg}" alt="" onerror="this.remove()">`;
+  if (typeof o.leg === 'string') return `<img src="${o.leg}" alt="" loading="lazy" onerror="this.remove()">`;
   if (Array.isArray(o.leg)) return o.leg.map(([c, t]) => `<div><i class="sw" style="background:${c}"></i>${esc(t)}</div>`).join('');
   if (o.gj) return '<div><i class="sw" style="background:#d9480f33;border:2px solid #d9480f;box-sizing:border-box"></i>Entités du fichier</div>';
   return '';
@@ -198,53 +445,148 @@ function renderLegend() {
 }
 
 /* ============ PANNEAU ============ */
-const WARN = '<i class="w" id="w-ID" hidden title="Aucune tuile reçue : zone non couverte par cette couche, ou identifiant de couche à vérifier (GetCapabilities)">⚠</i>';
-let html = '<h1>Couches</h1><details open><summary>Fond de carte</summary>';
+const WARN = '<i class="w" id="w-ID" hidden title="Aucune donnée reçue : zone non couverte par cette couche, ou identifiant de couche à vérifier (GetCapabilities)">⚠</i>';
+function rtmFilters() {
+  const f = RTM.f;
+  return '<div class="flt"><div class="nosite"><div class="phs">' + Object.entries(PHENO).map(([c, [t, col, sh]]) =>
+      `<label title="${t}"><input type="checkbox" data-fph="${c}"${f.ph.has(c) ? ' checked' : ''}><i class="sw c" style="background:${col}"></i>${sh} <span class="n" data-phn="${c}"></span></label>`).join('') +
+    '</div><div class="links"><a data-phall="1">tout cocher</a> · <a data-phall="0">tout décocher</a></div>' +
+    `<div class="row">Intensité ≥ <select data-f="imin">${INTENS.map((t, i) => `<option value="${i}"${i === f.imin ? ' selected' : ''}>${i ? t : 'toutes'}</option>`).join('')}</select></div>` +
+    `<div class="row">Années <input type="number" data-f="y0" placeholder="début" value="${f.y0 ?? ''}"> à <input type="number" data-f="y1" placeholder="fin" value="${f.y1 ?? ''}"></div>` +
+    `<div class="row"><label><input type="checkbox" data-f="vict"${f.vict ? ' checked' : ''}> avec victimes</label>` +
+    `<label><input type="checkbox" data-f="loc"${f.loc ? ' checked' : ''}> position cartographiée</label></div></div>` +
+    '<div id="sitef"></div><div class="evc" id="evc"></div></div>';
+}
+let html = '<header><h1>Couches</h1><button class="btn" id="share" title="Copier le lien de cette vue">🔗</button>' +
+           '<button class="btn" id="fold" title="Replier / déplier le panneau">⇥</button></header>' +
+           '<input id="lfilter" type="search" placeholder="Filtrer les couches…"><div class="scroll">' +
+           '<details open><summary>Fond de carte</summary>';
 BASES.forEach(b => html += `<label><input type="radio" name="b" value="${b.id}"> ${b.n} ${WARN.replace('ID', b.id)}</label>`);
 html += '</details>';
-GROUPS.forEach(g => {
+GROUPS.forEach((g, gi) => {
   if (!g.l.length) return;
-  html += `<details open><summary>${g.t}</summary>`;
+  html += `<details open data-g="${gi}"><summary>${g.t}<span class="cnt"></span></summary>`;
   g.l.forEach(o => {
-    html += `<label><input type="checkbox" data-id="${o.id}"> ${o.n} ${WARN.replace('ID', o.id)}</label>` +
-      (o.d ? `<small>${o.d}</small>` : '') +
-      (o.gj ? '' : `<input type="range" min="0" max="1" step="0.05" value="${o.op ?? 1}" data-op="${o.id}">`);
+    html += `<div class="item" data-item="${o.id}"><label><input type="checkbox" data-id="${o.id}"> ${o.n} ${WARN.replace('ID', o.id)}</label>` +
+      (o.d ? `<small>${o.d}</small>` : '') + (o.minZ ? `<small class="note" id="z-${o.id}"></small>` : '') +
+      '<div class="opts">' + (o.gj ? '' : `<input type="range" min="0" max="1" step="0.05" value="${o.op ?? 1}" data-op="${o.id}" title="Opacité">`) +
+      (o.rtm === 'ev' ? rtmFilters() : '') + '</div></div>';
   });
   html += '</details>';
 });
 html += '<details open><summary>Mes données locales</summary><input type="file" id="file" accept=".geojson,.json">' +
-        '<small>GeoJSON en WGS84 (EPSG:4326). Reste dans votre navigateur. Glisser-déposer possible.</small></details>' +
-        '<small style="margin:6px 0 0">Clic sur la carte : altitude (RGE ALTI). Zoom ≥ 15 pour le LiDAR HD.</small>';
+        '<small style="margin-left:0">GeoJSON en WGS84 (EPSG:4326). Reste dans votre navigateur. Glisser-déposer possible.</small></details>' +
+        '<small style="margin:6px 0 0">Clic sur la carte : altitude (RGE ALTI). Zoom ≥ 15 pour le LiDAR HD.</small></div>';
 const panel = document.getElementById('panel');
 panel.innerHTML = html;
 
+function syncPanel() {
+  OVERLAYS.forEach(o => panel.querySelector(`[data-item="${o.id}"]`).classList.toggle('on', map.hasLayer(o.layer)));
+  panel.querySelectorAll('details[data-g]').forEach(el => {
+    const n = GROUPS[el.dataset.g].l.filter(o => map.hasLayer(o.layer)).length;
+    el.querySelector('.cnt').textContent = n || '';
+  });
+}
 function toggle(o, on) {
   if (on) { o.layer.addTo(map); if (o.layer.setZIndex) o.layer.setZIndex(10 + OVERLAYS.indexOf(o)); }
   else map.removeLayer(o.layer);
-  renderLegend();
-  saveHash();
+  syncPanel(); renderLegend(); saveHash();
 }
 panel.querySelector(`input[name=b][value=${(BASES.find(b => b.id === baseId) || BASES[0]).id}]`).checked = true;
 setBase(baseId);
 OVERLAYS.forEach(o => {
-  const cb = panel.querySelector(`input[data-id=${o.id}]`);
-  if (activeOv.includes(o.id)) { cb.checked = true; toggle(o, true); }
-  if (o.op != null && o.layer.setOpacity) o.layer.setOpacity(o.op);
+  if (o.op != null && o.layer.setOpacity && !o.rtm) o.layer.setOpacity(o.op);
+  if (activeOv.includes(o.id)) { panel.querySelector(`input[data-id=${o.id}]`).checked = true; toggle(o, true); }
 });
+OVERLAYS.filter(o => o.refresh).forEach(o => o.refresh());
+
+function filtersChanged() { evLayer.draw && evLayer.draw(); renderLegend(); saveHash(); }
+function showSite(code, name) {
+  RTM.f.site = code; RTM.f.siteName = name;
+  if (!map.hasLayer(evLayer.layer)) { panel.querySelector('input[data-id=rtm_ev]').checked = true; toggle(evLayer, true); }
+  const go = () => {
+    evLayer.draw();
+    const pts = RTM.rows.filter(r => r[12] === code).map(r => [r[1], r[0]]);
+    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 15 });
+  };
+  RTM.rows ? go() : getJSON(RTM.dir + 'evenements.json').then(rows => { RTM.rows = rows; go(); });
+  map.closePopup();
+}
+
 panel.addEventListener('change', e => {
-  const t = e.target;
+  const t = e.target, f = RTM.f;
   if (t.name === 'b') setBase(t.value);
   else if (t.dataset.id) toggle(OVERLAYS.find(o => o.id === t.dataset.id), t.checked);
+  else if (t.dataset.fph) { t.checked ? f.ph.add(t.dataset.fph) : f.ph.delete(t.dataset.fph); filtersChanged(); }
+  else if (t.dataset.f) {
+    const k = t.dataset.f;
+    f[k] = t.type === 'checkbox' ? t.checked : k === 'imin' ? +t.value : (t.value === '' ? null : +t.value);
+    filtersChanged();
+  }
 });
 panel.addEventListener('input', e => {
   if (e.target.dataset.op) OVERLAYS.find(o => o.id === e.target.dataset.op).layer.setOpacity(+e.target.value);
 });
-L.DomEvent.disableClickPropagation(panel);
-L.DomEvent.disableScrollPropagation(panel);
-const lg = document.getElementById('legend');
-L.DomEvent.disableClickPropagation(lg);
-L.DomEvent.disableScrollPropagation(lg);
+document.addEventListener('click', e => {
+  const t = e.target.closest('a,button');
+  if (!t) return;
+  if (t.dataset.phall) {
+    const on = t.dataset.phall === '1';
+    RTM.f.ph = new Set(on ? Object.keys(PHENO) : []);
+    panel.querySelectorAll('[data-fph]').forEach(c => c.checked = on);
+    filtersChanged();
+  } else if (t.dataset.site) showSite(t.dataset.site, t.dataset.sname);
+  else if ('clearsite' in t.dataset) { RTM.f.site = null; filtersChanged(); }
+  else if (t.id === 'fold') panel.classList.toggle('closed');
+  else if (t.id === 'share') navigator.clipboard.writeText(location.href).then(() => { t.textContent = '✓'; setTimeout(() => t.textContent = '🔗', 1200); });
+});
+// Filtre textuel des couches
+document.getElementById('lfilter').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  panel.querySelectorAll('.item').forEach(it => it.hidden = q && !it.textContent.toLowerCase().includes(q));
+  panel.querySelectorAll('details[data-g]').forEach(d => {
+    const vis = [...d.querySelectorAll('.item')].some(it => !it.hidden);
+    d.hidden = !vis; if (q && vis) d.open = true;
+  });
+});
+if (innerWidth < 560) { panel.classList.add('closed'); document.querySelector('#legend details').open = false; }
+[panel, document.getElementById('legend'), document.getElementById('search')].forEach(el => {
+  L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+});
+syncPanel();
 renderLegend();
+
+/* ============ RECHERCHE DE LIEU (géocodage IGN) ============ */
+const q = document.getElementById('q'), res = document.getElementById('res');
+let found = [], sel = -1, timer, mark;
+function goTo(lat, lon, z, label) {
+  map.setView([lat, lon], z);
+  if (mark) map.removeLayer(mark);
+  mark = L.circleMarker([lat, lon], { radius: 8, color: '#1864ab', weight: 3, fillOpacity: 0.15 }).addTo(map);
+  if (label) mark.bindTooltip(esc(label)).openTooltip();
+  res.innerHTML = ''; found = [];
+}
+function showRes() {
+  res.innerHTML = found.map((r, i) => `<li data-i="${i}" class="${i === sel ? 'sel' : ''}">${esc(r.names?.[0] || r.fulltext)}<small>${esc(r.fulltext)}${r.kind ? ' · ' + esc(r.kind) : ''}</small></li>`).join('');
+}
+function pick(i) { const r = found[i]; if (r) goTo(r.y, r.x, r.country === 'StreetAddress' ? 17 : 15, r.fulltext); }
+q.addEventListener('input', () => {
+  clearTimeout(timer);
+  const t = q.value.trim();
+  if (t.length < 3 || /^-?\d/.test(t)) { res.innerHTML = ''; found = []; return; }
+  timer = setTimeout(() => getJSON('https://data.geopf.fr/geocodage/completion/?maximumResponses=7&text=' + encodeURIComponent(t))
+    .then(j => { found = j.results || []; sel = -1; showRes(); }).catch(() => {}), 250);
+});
+q.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = Math.max(0, Math.min(found.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); showRes(); e.preventDefault(); }
+  else if (e.key === 'Escape') { res.innerHTML = ''; found = []; }
+  else if (e.key === 'Enter') {
+    const m = q.value.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
+    if (m) goTo(+m[1].replace(',', '.'), +m[2].replace(',', '.'), 15, q.value.trim());
+    else pick(sel < 0 ? 0 : sel);
+  }
+});
+res.addEventListener('click', e => { const li = e.target.closest('li'); if (li) pick(+li.dataset.i); });
 
 /* ============ DONNÉES LOCALES (GeoJSON) ============ */
 function loadFile(f) {
@@ -262,7 +604,10 @@ mapEl.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.fil
 
 /* ============ COORDONNÉES & ALTITUDE ============ */
 const coords = document.getElementById('coords');
-map.on('mousemove', e => coords.textContent = e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5));
+const showCoords = ll => coords.textContent = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)} · zoom ${map.getZoom()}`;
+map.on('mousemove', e => showCoords(e.latlng));
+map.on('zoomend', () => showCoords(map.getCenter()));
+showCoords(map.getCenter());
 map.on('click', e => {
   const { lat, lng } = e.latlng, head = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   const p = L.popup().setLatLng(e.latlng).setContent(head).openOn(map);
